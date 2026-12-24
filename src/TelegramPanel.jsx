@@ -16,10 +16,12 @@ const closeTime = new Intl.DateTimeFormat(undefined, {
 });
 
 function SignalHistory() {
+  const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
+    if (!open) return;
     const controller = new AbortController();
     let timer;
     async function refresh() {
@@ -40,11 +42,11 @@ function SignalHistory() {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [open]);
 
   return (
-    <section className="signal-history" aria-labelledby="signal-history-title">
-      <h2 id="signal-history-title">Signal alert history</h2>
+    <details className="signal-history" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary id="signal-history-title">Past signals</summary>
       <p>Recent 5-minute setups that passed the price checks.</p>
       {unavailable && <p role="status">Could not refresh alert history.</p>}
       {entries === null && !unavailable && <p role="status">Loading alert history…</p>}
@@ -74,7 +76,7 @@ function SignalHistory() {
           </table>
         </div>
       )}
-    </section>
+    </details>
   );
 }
 

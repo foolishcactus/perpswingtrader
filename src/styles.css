@@ -115,7 +115,9 @@ a { color: inherit; }
 .telegram-panel { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 18px; margin-top: 14px; }
 .telegram-panel h2 { margin: 0; font-size: 14px; }
 .telegram-panel p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
-.signal-history { flex: 1 0 100%; min-width: 0; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px; }
+.signal-history { flex: 1 0 100%; min-width: 0; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; }
+.signal-history summary { padding-block: 5px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.signal-history summary::marker { color: var(--muted); }
 .signal-history-scroll { max-height: 300px; overflow: auto; margin-top: 6px; }
 .signal-history-table th, .signal-history-table td { padding: 7px 12px 7px 0; vertical-align: top; }
 .signal-history-table td:first-child, .signal-history-table td:nth-child(4) { white-space: nowrap; }
