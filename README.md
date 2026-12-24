@@ -52,11 +52,11 @@ If the chat lookup is empty, open the exact bot link printed by the command, sen
 
 ### Confirmed signal alerts
 
-When Telegram is configured, the server processes newly closed 5-minute bars even with the dashboard closed. It warms up Wilder's ATR(14) from the existing 5-minute history and then forms bars from the shared market streams. Trades supply OHLC and volume when available. Metal quote-only bars use quote prices and skip the CVD and absorption checks. At startup and after a reconnect, the engine skips the partially observed bar, seeds from history, and resumes after the first full live bar closes. The history used for warm-up does not trigger alerts. [Average True Range](https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/atr)
+When Telegram is configured, the server processes newly closed 5-minute bars even with the dashboard closed. It warms up Wilder's ATR(14) from the existing 5-minute history and then forms bars from the shared market streams. Trade bars use trade prices, and metal quote-only bars use quote prices. At startup and after a reconnect, the engine skips the partially observed bar, seeds from history, and resumes after the first full live bar closes. The history used for warm-up does not trigger alerts. [Average True Range](https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/atr)
 
 The alert engine checks all saved zones for the instrument, including zones created on other chart ranges before zones were shared. Set `SIGNAL_MARGIN` to a tolerance, with `SIGNAL_MARGIN_UNIT=atr` for an ATR multiple or `SIGNAL_MARGIN_UNIT=points` for a price distance. The default is `0.25` ATR. The default `SIGNAL_RANGE_MODE=boundary` checks the lower edge for longs and the upper edge for shorts. Use `either-edge` to check both edges or `full-range` to check the expanded zone. If several zones match, the nearest relevant edge supplies the stop-loss bound. A sweep can qualify as a signal on its own, but Telegram still requires a matching zone.
 
-Five closed bars must elapse between same-direction signals unless an opposite signal clears that cooldown. Cooldown tracking survives feed reconnects and starts fresh when the server restarts. The notification service records at most one delivery attempt per instrument and bar in the persistent directory configured by `ZONES_DATA_DIR`.
+Consecutive qualifying bars can trigger alerts in the same direction. The notification service records at most one delivery attempt per instrument and bar in the persistent directory configured by `ZONES_DATA_DIR`.
 
 ## Feeds
 

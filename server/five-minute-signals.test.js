@@ -47,7 +47,7 @@ test('allows a short sweep without a zone but the notification gate still requir
   assert.equal(signal.filter_reason, 'No saved zone for this market.');
 });
 
-test('reports an out-of-margin setup without confirming a signal or starting its cooldown', () => {
+test('reports an out-of-margin setup and confirms the next bar when it matches the zone', () => {
   const filtered = [];
   const zones = [{ market: 'btc', low: 103, high: 120 }];
   const signals = engine(zones, move(base - fiveMinutes, 100, 101, 100), {
@@ -58,36 +58,34 @@ test('reports an out-of-margin setup without confirming a signal or starting its
   assert.equal(signals.close(market, move(base + fiveMinutes, 102, 103), base + 2 * fiveMinutes).direction, 'Long');
 });
 
-test('applies the absorption guard only when both bars have positive volume', () => {
+test('allows qualifying longs and shorts with positive, zero, or missing volume', () => {
   const current = move(base, 101, 102, 100, 104);
   const previous = move(base - fiveMinutes, 100, 101, 99, 105);
   const zones = [{ market: 'btc', low: 102, high: 120 }];
-  assert.equal(engine(zones, previous).close(market, current, base + fiveMinutes), null);
-  assert.equal(engine(zones, { ...previous, volume: 0 }).close(market, current, base + fiveMinutes).direction, 'Long');
   const shortPrevious = move(base - fiveMinutes, 100, 99, 95, 101);
   const shortCurrent = move(base, 99, 98, 96, 100);
   const shortZones = [{ market: 'btc', low: 80, high: 98 }];
-  assert.equal(engine(shortZones, shortPrevious).close(market, shortCurrent, base + fiveMinutes), null);
-  assert.equal(engine(shortZones, { ...shortPrevious, volume: null }).close(market, shortCurrent, base + fiveMinutes).direction, 'Short');
+  for (const volume of [20, 0, null]) {
+    const longSignal = engine(zones, { ...previous, volume }).close(market, { ...current, volume }, base + fiveMinutes);
+    const shortSignal = engine(shortZones, { ...shortPrevious, volume }).close(market, { ...shortCurrent, volume }, base + fiveMinutes);
+    assert.match(formatRangeSignal(longSignal), /^Bitcoin Long/);
+    assert.match(formatRangeSignal(shortSignal), /^Bitcoin Short/);
+  }
 });
 
-test('waits five bars between same-side signals and clears the other cooldown on a reversal', () => {
-  const filtered = [];
+test('allows same-direction alerts on consecutive qualifying bars', () => {
   const signals = engine([{ market: 'btc', low: 90, high: 140 }], move(base - fiveMinutes, 100, 101), {
-    range_mode: 'full-range', onFiltered: (_market, _signal, reason) => filtered.push(reason),
+    range_mode: 'full-range',
   });
   function close(index, open, price) {
     const time = base + index * fiveMinutes;
     return signals.close(market, move(time, open, price), time + fiveMinutes)?.direction ?? null;
   }
   assert.equal(close(0, 101, 102), 'Long');
-  for (let index = 1; index <= 4; index++) assert.equal(close(index, 101 + index, 102 + index), null);
-  assert.deepEqual(filtered, Array(4).fill('Five-bar cooldown for this direction.'));
-  assert.equal(close(5, 106, 107), 'Long');
-  assert.equal(close(6, 107, 106), null);
-  assert.equal(close(7, 106, 105), 'Short');
-  assert.equal(close(8, 105, 106), null);
-  assert.equal(close(9, 106, 107), 'Long');
+  assert.equal(close(1, 102, 103), 'Long');
+  assert.equal(close(2, 103, 102), null);
+  assert.equal(close(3, 102, 101), 'Short');
+  assert.equal(close(4, 101, 100), 'Short');
 });
 
 test('seeds once per connection, ignores the partial bar, and closes streamed OHLCV after the boundary', async () => {

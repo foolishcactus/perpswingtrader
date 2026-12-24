@@ -45,7 +45,7 @@ function SignalHistory() {
   return (
     <section className="signal-history" aria-labelledby="signal-history-title">
       <h2 id="signal-history-title">Signal alert history</h2>
-      <p>Recent 5-minute setups that passed the price and volume checks.</p>
+      <p>Recent 5-minute setups that passed the price checks.</p>
       {unavailable && <p role="status">Could not refresh alert history.</p>}
       {entries === null && !unavailable && <p role="status">Loading alert history…</p>}
       {entries?.length === 0 && <p>No signal outcomes recorded yet.</p>}
