@@ -28,8 +28,7 @@ function getHistory(url) {
 }
 
 export function ChartView({ market, range, live, style, setStyle, format }) {
-  const [history, setHistory] = useState(null);
-  const [historyError, setHistoryError] = useState('');
+  const [historyResult, setHistoryResult] = useState(null);
   const [zones, setZones] = useState(null);
   const [zoneError, setZoneError] = useState('');
   const [addingZone, setAddingZone] = useState(false);
@@ -39,8 +38,11 @@ export function ChartView({ market, range, live, style, setStyle, format }) {
   const [high, setHigh] = useState('');
   const zoneForm = useRef(null);
   const chartBody = useRef(null);
-  const scope = `market=${market.id}&range=${range}`;
-  const zoneUrl = `/api/zones?${scope}`;
+  const historyUrl = `/api/history?market=${market.id}&range=${range}`;
+  const zoneUrl = `/api/zones?market=${market.id}`;
+  const currentHistory = historyResult?.url === historyUrl ? historyResult : null;
+  const history = currentHistory?.data;
+  const historyError = currentHistory?.error ?? '';
   const minutes = candleMinutes[market.group][range];
   const points = chartCandles(history, live?.[minutes] ?? [], minutes, rangeDays[range]);
   const validZone = Number.isFinite(Number(low)) && Number.isFinite(Number(high)) && Number(low) > 0 && Number(high) > Number(low);
@@ -48,16 +50,13 @@ export function ChartView({ market, range, live, style, setStyle, format }) {
 
   useEffect(() => {
     let active = true;
-    getHistory(`/api/history?${scope}`)
+    getHistory(historyUrl)
       .then((data) => {
-        if (active) {
-          setHistory(data);
-          setHistoryError(data.error ?? '');
-        }
+        if (active) setHistoryResult({ url: historyUrl, data, error: data.error });
       })
-      .catch((error) => { if (active) setHistoryError(error.message); });
+      .catch((error) => { if (active) setHistoryResult({ url: historyUrl, error: error.message }); });
     return () => { active = false; };
-  }, [scope]);
+  }, [historyUrl]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -137,7 +136,7 @@ export function ChartView({ market, range, live, style, setStyle, format }) {
       </div>
       <div className="chart-body" ref={chartBody}>
         {points.length ? (
-          <PriceChart points={points} name={market.name} format={format} range={range} daily={minutes === 1440}
+          <PriceChart key={range} points={points} name={market.name} format={format} range={range} daily={minutes === 1440}
             style={style} zones={zones ?? []} drawing={drawing && !saving} digits={market.digits}
             draft={addingZone && validZone ? { low: Number(low), high: Number(high) } : null}
             onDrawZone={pickZone} onCancel={() => setDrawing(false)} />

@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { join, resolve } from 'node:path';
 import { markets, ranges } from '../src/markets.js';
 
+const zonesPerMarket = 250;
+
 function json(response, status, value) {
   response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   response.end(JSON.stringify(value));
@@ -38,20 +40,21 @@ export function createZonesApi(env) {
       return json(response, 405, { error: 'Method not allowed' });
     }
     const market = url.searchParams.get('market');
+    // Older dashboard builds still send a range.
     const range = url.searchParams.get('range');
-    if (!markets.some(({ id }) => id === market) || !ranges.includes(range)) {
+    if (!markets.some(({ id }) => id === market) || (range !== null && !ranges.includes(range))) {
       return json(response, 400, { error: 'Unknown market or chart range.' });
     }
-    const inChart = (zone) => zone.market === market && zone.range === range;
+    const inMarket = (zone) => zone.market === market;
 
     try {
-      if (request.method === 'GET') return json(response, 200, { zones: readZones().filter(inChart) });
+      if (request.method === 'GET') return json(response, 200, { zones: readZones().filter(inMarket) });
       if (request.method === 'DELETE') {
         const id = url.searchParams.get('id');
         const previous = readZones();
-        const zones = previous.filter((zone) => !(inChart(zone) && zone.id === id));
+        const zones = previous.filter((zone) => !(inMarket(zone) && zone.id === id));
         if (zones.length !== previous.length) storeZones(zones);
-        return json(response, 200, { zones: zones.filter(inChart) });
+        return json(response, 200, { zones: zones.filter(inMarket) });
       }
 
       let body = '';
@@ -68,10 +71,12 @@ export function createZonesApi(env) {
         return json(response, 400, { error: 'Enter two positive prices with the upper price above the lower price.' });
       }
       const zones = readZones();
-      if (zones.filter(inChart).length >= 50) return json(response, 409, { error: 'This chart already has 50 zones.' });
-      zones.push({ id: randomUUID(), market, range, low, high });
+      if (zones.filter(inMarket).length >= zonesPerMarket) {
+        return json(response, 409, { error: `This instrument already has ${zonesPerMarket} zones.` });
+      }
+      zones.push({ id: randomUUID(), market, low, high });
       storeZones(zones);
-      return json(response, 201, { zones: zones.filter(inChart) });
+      return json(response, 201, { zones: zones.filter(inMarket) });
     } catch {
       return json(response, 500, { error: 'Saved zones could not be accessed.' });
     }

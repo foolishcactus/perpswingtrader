@@ -240,7 +240,7 @@ function App() {
                 <button key={period} aria-pressed={range === period} onClick={() => setRange(period)}>{period}</button>
               ))}
             </div>
-            <ChartView key={`${market.id}-${range}`} market={market} range={range} format={format}
+            <ChartView key={market.id} market={market} range={range} format={format}
               live={stream.candles[market.id]} style={style} setStyle={setStyle} />
             <p className="quote-detail">
               {quote?.time ? <time dateTime={new Date(quote.time).toISOString()}>Last price · {timeFormat.format(quote.time)}</time> : 'Last price time unavailable'}
