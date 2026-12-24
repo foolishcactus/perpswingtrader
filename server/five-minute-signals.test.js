@@ -44,6 +44,18 @@ test('allows a short sweep without a zone but the notification gate still requir
   assert.equal(signal.direction, 'Short');
   assert.equal(signal.stop_loss, 101 + 0.5 * signal.atr);
   assert.equal(formatRangeSignal(signal), null);
+  assert.equal(signal.filter_reason, 'No saved zone for this market.');
+});
+
+test('reports an out-of-margin setup without confirming a signal or starting its cooldown', () => {
+  const filtered = [];
+  const zones = [{ market: 'btc', low: 103, high: 120 }];
+  const signals = engine(zones, move(base - fiveMinutes, 100, 101, 100), {
+    margin: 0.5, margin_unit: 'points', onFiltered: (_market, signal, reason) => filtered.push([signal.bar_id, reason]),
+  });
+  assert.equal(signals.close(market, move(base, 101, 102, 101, 103), base + fiveMinutes), null);
+  assert.deepEqual(filtered, [[base, 'Close was outside the configured zone margin.']]);
+  assert.equal(signals.close(market, move(base + fiveMinutes, 102, 103), base + 2 * fiveMinutes).direction, 'Long');
 });
 
 test('applies the absorption guard only when both bars have positive volume', () => {
@@ -60,13 +72,17 @@ test('applies the absorption guard only when both bars have positive volume', ()
 });
 
 test('waits five bars between same-side signals and clears the other cooldown on a reversal', () => {
-  const signals = engine([{ market: 'btc', low: 90, high: 140 }], move(base - fiveMinutes, 100, 101), { range_mode: 'full-range' });
+  const filtered = [];
+  const signals = engine([{ market: 'btc', low: 90, high: 140 }], move(base - fiveMinutes, 100, 101), {
+    range_mode: 'full-range', onFiltered: (_market, _signal, reason) => filtered.push(reason),
+  });
   function close(index, open, price) {
     const time = base + index * fiveMinutes;
     return signals.close(market, move(time, open, price), time + fiveMinutes)?.direction ?? null;
   }
   assert.equal(close(0, 101, 102), 'Long');
   for (let index = 1; index <= 4; index++) assert.equal(close(index, 101 + index, 102 + index), null);
+  assert.deepEqual(filtered, Array(4).fill('Five-bar cooldown for this direction.'));
   assert.equal(close(5, 106, 107), 'Long');
   assert.equal(close(6, 107, 106), null);
   assert.equal(close(7, 106, 105), 'Short');

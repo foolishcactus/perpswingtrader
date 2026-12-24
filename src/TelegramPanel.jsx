@@ -1,6 +1,82 @@
 import React, { useEffect, useState } from 'react';
 
 const endpoint = '/api/notifications/telegram';
+const outcomes = {
+  sent: 'Accepted by Telegram',
+  failed: 'Telegram request failed',
+  filtered: 'Filtered by app',
+  duplicate: 'Skipped as duplicate',
+  pending: 'Outcome pending or unknown',
+  error: 'App error',
+  invalid: 'Invalid signal',
+  unconfigured: 'Telegram not configured',
+};
+const closeTime = new Intl.DateTimeFormat(undefined, {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
+
+function SignalHistory() {
+  const [entries, setEntries] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer;
+    async function refresh() {
+      try {
+        const response = await fetch('/api/notifications/signals', { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        setEntries(data.entries);
+        setUnavailable(false);
+      } catch {
+        if (!controller.signal.aborted) setUnavailable(true);
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(refresh, 15_000);
+      }
+    }
+    refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  return (
+    <section className="signal-history" aria-labelledby="signal-history-title">
+      <h2 id="signal-history-title">Signal alert history</h2>
+      <p>Recent 5-minute setups that passed the price and volume checks.</p>
+      {unavailable && <p role="status">Could not refresh alert history.</p>}
+      {entries === null && !unavailable && <p role="status">Loading alert history…</p>}
+      {entries?.length === 0 && <p>No signal outcomes recorded yet.</p>}
+      {entries?.length > 0 && (
+        <div className="signal-history-scroll" role="region" aria-labelledby="signal-history-title" tabIndex={0}>
+          <table className="tick-table signal-history-table">
+            <thead>
+              <tr><th>Candle close</th><th>Market</th><th>Side</th><th>Price</th><th>Outcome</th></tr>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr key={entry.id}>
+                  <td><time dateTime={new Date(entry.closedAt).toISOString()}>{closeTime.format(entry.closedAt)}</time></td>
+                  <td>{entry.market}</td>
+                  <td>{entry.direction}</td>
+                  <td>{entry.close.toFixed(entry.digits)}</td>
+                  <td>
+                    <span className={entry.status === 'sent' ? 'gain' : entry.status === 'failed' || entry.status === 'error' ? 'loss' : 'muted'}>
+                      {outcomes[entry.status]}
+                    </span>
+                    {entry.detail && <small>{entry.detail}</small>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function TelegramPanel() {
   const [configured, setConfigured] = useState(null);
@@ -58,6 +134,7 @@ export function TelegramPanel() {
       <button className="zone-button" disabled={!configured || sending || retryAfter > 0} onClick={sendTest}>
         {sending ? 'Sending…' : 'Send test notification'}
       </button>
+      <SignalHistory />
     </section>
   );
 }

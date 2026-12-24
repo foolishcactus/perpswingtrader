@@ -9,7 +9,7 @@ function trueRange(bar, previous) {
   return Math.max(bar.high - bar.low, Math.abs(bar.high - previous.price), Math.abs(bar.low - previous.price));
 }
 
-function signalAtClose(state, market, zones, config) {
+function signalAtClose(state, market, zones, config, onFiltered) {
   const { atr, bars, index, lastSignal } = state;
   if (bars.length < lookback || atr === null) return null;
 
@@ -20,7 +20,6 @@ function signalAtClose(state, market, zones, config) {
   if (!bullish && !bearish) return null;
   const direction = bullish ? 'Long' : 'Short';
   const sign = bullish ? 1 : -1;
-  if (index - lastSignal[direction] < cooldownBars) return null;
   if ((current.price - previous.price) * sign <= 0 || (current.price - previous.open) * sign < 0.25 * atr) return null;
 
   const hasVolume = (bar) => Number.isFinite(bar.volume) && bar.volume > 0;
@@ -34,41 +33,56 @@ function signalAtClose(state, market, zones, config) {
 
   const edge = bullish ? 'low' : 'high';
   const activeRange = { ...config, atr };
-  let matched;
-  for (const zone of zones) {
-    if (zone.market !== market.id) continue;
-    if (!matchesRange(current.price, direction, { ...activeRange, range_low: zone.low, range_high: zone.high })) continue;
-    if (!matched || Math.abs(current.price - zone[edge]) < Math.abs(current.price - matched[edge])) matched = zone;
-  }
-  if (!matched) {
-    const recent = bars.slice(2);
-    if (current.time - recent.at(-1).time !== (lookback - 1) * fiveMinutes) return null;
-    const sweep = bullish
-      ? Math.min(current.low, previous.low) <= Math.min(...recent.map((bar) => bar.low)) + 0.25 * atr
-      : Math.max(current.high, previous.high) >= Math.max(...recent.map((bar) => bar.high)) - 0.25 * atr;
-    if (!sweep) return null;
-  }
-
-  const extremes = [current[edge], previous[edge], third[edge]];
-  if (matched) extremes.push(matched[edge]);
-  const stop = (bullish ? Math.min(...extremes) : Math.max(...extremes)) - sign * 0.50 * atr;
-  return {
+  const candidate = {
     ...activeRange,
-    confirmed: true,
     symbol: market.symbol ?? market.code,
     display_name: market.name,
     direction,
     timeframe: '5m',
     bar_id: current.time,
     entry_price: current.price,
-    stop_loss: stop,
     tick_size: 10 ** -market.digits,
+  };
+  if (index - lastSignal[direction] < cooldownBars) {
+    onFiltered?.(market, candidate, 'Five-bar cooldown for this direction.');
+    return null;
+  }
+
+  let matched;
+  let hasZone = false;
+  for (const zone of zones) {
+    if (zone.market !== market.id) continue;
+    hasZone = true;
+    if (!matchesRange(current.price, direction, { ...activeRange, range_low: zone.low, range_high: zone.high })) continue;
+    if (!matched || Math.abs(current.price - zone[edge]) < Math.abs(current.price - matched[edge])) matched = zone;
+  }
+  const zoneReason = hasZone ? 'Close was outside the configured zone margin.' : 'No saved zone for this market.';
+  if (!matched) {
+    const recent = bars.slice(2);
+    const contiguous = current.time - recent.at(-1).time === (lookback - 1) * fiveMinutes;
+    const sweep = contiguous && (bullish
+      ? Math.min(current.low, previous.low) <= Math.min(...recent.map((bar) => bar.low)) + 0.25 * atr
+      : Math.max(current.high, previous.high) >= Math.max(...recent.map((bar) => bar.high)) - 0.25 * atr);
+    if (!sweep) {
+      onFiltered?.(market, candidate, zoneReason);
+      return null;
+    }
+  }
+
+  const extremes = [current[edge], previous[edge], third[edge]];
+  if (matched) extremes.push(matched[edge]);
+  const stop = (bullish ? Math.min(...extremes) : Math.max(...extremes)) - sign * 0.50 * atr;
+  return {
+    ...candidate,
+    confirmed: true,
+    stop_loss: stop,
     range_low: matched?.low,
     range_high: matched?.high,
+    ...(matched ? {} : { filter_reason: zoneReason }),
   };
 }
 
-export function createFiveMinuteSignals({ getZones, margin = 0.25, margin_unit = 'atr', range_mode = 'boundary' }) {
+export function createFiveMinuteSignals({ getZones, onFiltered, margin = 0.25, margin_unit = 'atr', range_mode = 'boundary' }) {
   const byMarket = new Map();
   const config = { margin, margin_unit, range_mode };
 
@@ -94,7 +108,7 @@ export function createFiveMinuteSignals({ getZones, margin = 0.25, margin_unit =
       if (state.bars.length === lookback) state.atr = state.initialRangeSum / lookback;
     }
     if (!evaluate || state.atr === null) return null;
-    const signal = signalAtClose(state, market, getZones(), config);
+    const signal = signalAtClose(state, market, getZones(), config, onFiltered);
     if (signal) {
       state.lastSignal[signal.direction] = state.index;
       state.lastSignal[signal.direction === 'Long' ? 'Short' : 'Long'] = -Infinity;

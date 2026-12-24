@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
     server.httpServer?.once('close', api.close);
   }
   return {
-    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.data/**', '**/zones.json', '**/zones-*.tmp'] } },
+    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.data/**', '**/zones.json', '**/zones-*.tmp', '**/signal-history.json', '**/signal-history-*.tmp'] } },
     plugins: [{
       name: 'market-data-api',
       configureServer: configure,

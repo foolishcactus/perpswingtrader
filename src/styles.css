@@ -115,6 +115,12 @@ a { color: inherit; }
 .telegram-panel { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 18px; margin-top: 14px; }
 .telegram-panel h2 { margin: 0; font-size: 14px; }
 .telegram-panel p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.signal-history { flex: 1 0 100%; min-width: 0; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px; }
+.signal-history-scroll { max-height: 300px; overflow: auto; margin-top: 6px; }
+.signal-history-table th, .signal-history-table td { padding: 7px 12px 7px 0; vertical-align: top; }
+.signal-history-table td:first-child, .signal-history-table td:nth-child(4) { white-space: nowrap; }
+.signal-history-table th:last-child, .signal-history-table td:last-child { min-width: 155px; text-align: left; }
+.signal-history-table small { display: block; margin-top: 2px; color: var(--muted); font-size: inherit; }
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; padding-block: 16px 24px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 footer a { text-underline-offset: 3px; }
 
